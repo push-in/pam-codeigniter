@@ -84,6 +84,25 @@ final class ApplicationTest extends TestCase
         self::assertSame($before['pid'], $after['pid']);
     }
 
+    public function testHtmlErrorPagesAreServedAsHtml(): void
+    {
+        // CodeIgniter echoes its HTML error pages without a Content-Type and
+        // relies on PHP's default_mimetype, as every PHP SAPI applies it.
+        // PAM labels a body without one text/plain, and a browser would show
+        // the page's source.
+        foreach (['/boom' => 500, '/no-such-page' => 404] as $target => $status) {
+            $response = $this->server()->request('GET', $target, ['Accept' => 'text/html,application/xhtml+xml,*/*;q=0.8']);
+
+            self::assertSame($status, $response['status'], $target);
+            self::assertSame(['text/html; charset=UTF-8'], $response['headers']['content-type'] ?? null, $target);
+        }
+
+        // a JSON answer keeps the type CodeIgniter gives it
+        $json = $this->server()->request('GET', '/no-such-page', ['Accept' => 'application/json']);
+        self::assertSame(404, $json['status']);
+        self::assertStringStartsWith('application/json', $json['headers']['content-type'][0] ?? '');
+    }
+
     public function testFiltersRunBeforeAndAfterTheController(): void
     {
         $denied = $this->server()->request('GET', '/admin');

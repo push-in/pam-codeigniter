@@ -29,3 +29,12 @@ All notable changes to PAM CodeIgniter will be documented here.
 - The worker keeps the `display_errors` the app's boot file sets: in
   `development`, an exception shows CodeIgniter's detailed page, as under
   PHP-FPM, instead of the production page PAM's workers fell back to.
+- `benchmarks/run.sh` compares pam-codeigniter with FrankenPHP's worker mode
+  (CodeIgniter's own `frankenphp-worker.php`) and nginx + PHP-FPM on the same
+  application, with the PHP settings of a `pam start` worker (tracing JIT, no
+  timestamp checks) for all three. It stops when two runtimes answer a route
+  with different bytes or a binary that is set cannot run, prints each
+  round's ratios, and stops its servers on Ctrl-C or `SIGTERM`.
+  Before timing, it reads the PHP settings of a live worker of each runtime
+  (a `/settings` route that is not timed), records them with the run and
+  stops if the OPcache or JIT settings differ.

@@ -10,3 +10,4 @@ use CodeIgniter\Router\RouteCollection;
 $routes->get('/', 'Bench::hello');
 $routes->get('users/(:num)', 'Bench::user/$1');
 $routes->get('posts', 'Bench::posts');
+$routes->get('settings', 'Bench::settings');

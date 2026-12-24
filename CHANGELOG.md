@@ -22,3 +22,7 @@ All notable changes to PAM CodeIgniter will be documented here.
 - PHP's default locale and timezone are restored from `Config\App` before
   each request (CodeIgniter 4.7.7 leaves them as the previous request set
   them; fixed in 4.7.8).
+- A body sent without a `Content-Type`, such as CodeIgniter's error and 404
+  pages, gets PHP's `default_mimetype` and `default_charset`
+  (`text/html; charset=UTF-8`), as under PHP-FPM, instead of PAM's
+  `text/plain`.

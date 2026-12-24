@@ -26,6 +26,9 @@ All notable changes to PAM CodeIgniter will be documented here.
   pages, gets PHP's `default_mimetype` and `default_charset`
   (`text/html; charset=UTF-8`), as under PHP-FPM, instead of PAM's
   `text/plain`.
+- The worker keeps the `display_errors` the app's boot file sets: in
+  `development`, an exception shows CodeIgniter's detailed page, as under
+  PHP-FPM, instead of the production page PAM's workers fell back to.
 - `benchmarks/run.sh` compares pam-codeigniter with FrankenPHP's worker mode
   (CodeIgniter's own `frankenphp-worker.php`) and nginx + PHP-FPM on the same
   application, with the PHP settings of a `pam start` worker (tracing JIT, no

@@ -50,6 +50,13 @@ if (!class_exists(\Pam\CodeIgniter\Worker::class)) {
 })->listen(
     (int) ($environment('PAM_CODEIGNITER_PORT') ?? '8080'),
     $environment('PAM_CODEIGNITER_HOST') ?? '127.0.0.1',
-    // CodeIgniter keeps the current request in shared services: one request at a time per worker.
-    ['maxConcurrentRequests' => 1],
+    [
+        // CodeIgniter keeps the current request in shared services: one request at a time per worker.
+        'maxConcurrentRequests' => 1,
+        // PAM turns display_errors off in its workers unless told otherwise.
+        // Keep what the app's boot file chose (app/Config/Boot/*.php), so that
+        // development shows CodeIgniter's detailed exception page, as under
+        // PHP-FPM, and production keeps its generic one.
+        'exposeErrors' => filter_var(ini_get('display_errors'), FILTER_VALIDATE_BOOLEAN),
+    ],
 );

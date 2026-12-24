@@ -84,6 +84,27 @@ final class ApplicationTest extends TestCase
         self::assertSame($before['pid'], $after['pid']);
     }
 
+    public function testDevelopmentShowsTheDetailedExceptionPage(): void
+    {
+        // app/Config/Boot/development.php turns display_errors on; PAM turns
+        // it off in its workers unless exposeErrors is set
+        $pam = AppServer::pam();
+        if ($pam === null) {
+            self::markTestSkipped('PAM is not installed (set PAM_BINARY or put pam on the PATH).');
+        }
+
+        $server = AppServer::start($pam, 1, 'development');
+        try {
+            $response = $server->request('GET', '/boom', ['Accept' => 'text/html']);
+        } finally {
+            $server->stop();
+        }
+
+        self::assertSame(500, $response['status']);
+        self::assertStringContainsString('RuntimeException', $response['body']);
+        self::assertStringNotContainsString('Whoops!', $response['body']);
+    }
+
     public function testHtmlErrorPagesAreServedAsHtml(): void
     {
         // CodeIgniter echoes its HTML error pages without a Content-Type and

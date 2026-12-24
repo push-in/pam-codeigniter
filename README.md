@@ -88,7 +88,7 @@ A worker serves one request at a time, because CodeIgniter keeps the current req
 
 ## Performance
 
-On one laptop CPU, with 4 workers, the same app and `vendor/` and the same OPcache and JIT settings, pam-codeigniter served 1.9× to 2.0× the requests per second of nginx + PHP-FPM (medians of 5 rounds, three routes) and 1.06× to 1.26× those of FrankenPHP's worker mode. FrankenPHP had the lower p99 latency on every route (51–57 ms against 63–67 ms), and won 3 of the 15 route-rounds on requests per second. Memory: about 47 MiB for pam-codeigniter, 31 MiB for PHP-FPM and nginx, 128 MiB for FrankenPHP. CodeIgniter's worker mode keeps the app booted but still builds most per-request objects again, so the gain is smaller than with lighter frameworks. Method, raw results and the script are in [`benchmarks/`](benchmarks).
+On one laptop CPU, with 4 workers, the same app and `vendor/` and the same OPcache and JIT settings (read from a live worker of each server), pam-codeigniter served 1.6× to 1.8× the requests per second of nginx + PHP-FPM (medians of 5 rounds, three routes). Against FrankenPHP's worker mode the two are close: pam-codeigniter served more requests per second in 9 of 15 route-rounds and FrankenPHP in 6, and FrankenPHP had the lower p99 latency on every route (57–62 ms against 73–93 ms). Memory: about 48 MiB for pam-codeigniter, 31 MiB for PHP-FPM and nginx, 132 MiB for FrankenPHP. CodeIgniter's worker mode keeps the app booted but still builds most per-request objects again, so the gain is smaller than with lighter frameworks. Method, raw results and the script are in [`benchmarks/`](benchmarks).
 
 ## Writing code that runs in a worker
 

@@ -32,3 +32,6 @@ All notable changes to PAM CodeIgniter will be documented here.
   timestamp checks) for all three. It stops when two runtimes answer a route
   with different bytes or a binary that is set cannot run, prints each
   round's ratios, and stops its servers on Ctrl-C or `SIGTERM`.
+  Before timing, it reads the PHP settings of a live worker of each runtime
+  (a `/settings` route that is not timed), records them with the run and
+  stops if the OPcache or JIT settings differ.

@@ -47,11 +47,12 @@ final class AppServer
     /**
      * @param int $workers PAM workers; with 1, every request reaches the
      *                     same worker, which is what the leak checks need
+     * @param string $ciEnvironment the app's CI_ENVIRONMENT
      */
-    public static function start(string $pam, int $workers = 1): self
+    public static function start(string $pam, int $workers = 1, string $ciEnvironment = 'production'): self
     {
         $root = \dirname(__DIR__, 2);
-        $directory = self::createApplication($root);
+        $directory = self::createApplication($root, $ciEnvironment);
         $port = self::freePort();
 
         $command = [$pam, $root.'/bin/pam-codeigniter', 'start', '--port', (string) $port, '--workers', (string) $workers];
@@ -161,7 +162,7 @@ final class AppServer
         return [['Content-Type' => 'multipart/form-data; boundary='.$boundary], $body];
     }
 
-    private static function createApplication(string $root): string
+    private static function createApplication(string $root, string $ciEnvironment): string
     {
         $framework = $root.'/vendor/codeigniter4/framework';
         $directory = \sys_get_temp_dir().'/pam-codeigniter-app-'.\bin2hex(\random_bytes(6));
@@ -179,8 +180,8 @@ final class AppServer
         }
         \file_put_contents($paths, $patched);
 
-        \file_put_contents($directory.'/.env', <<<'ENV'
-            CI_ENVIRONMENT = production
+        \file_put_contents($directory.'/.env', <<<ENV
+            CI_ENVIRONMENT = {$ciEnvironment}
             database.default.DBDriver = SQLite3
             database.default.database = app.sqlite
 

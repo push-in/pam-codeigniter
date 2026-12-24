@@ -1,0 +1,24 @@
+# Changelog
+
+All notable changes to PAM CodeIgniter will be documented here.
+
+## Unreleased
+
+### Added
+
+- `vendor/bin/pam-codeigniter start`: serves a CodeIgniter 4.7.7+
+  application from a foreground `pam start` cluster in CodeIgniter's worker
+  mode, with `--workers`, `--host`, `--port` and `--public`. Other options go
+  to `pam start` unchanged. The command hands its process to PAM, so a
+  `SIGTERM` to it stops the cluster; on a PHP without `pcntl` it refuses to
+  start instead of running PAM as a child that a `SIGTERM` would leave
+  serving.
+- `Pam\CodeIgniter\Worker`: boots the application once per worker with
+  `Boot::bootWorker()` and runs, for each request, the steps of CodeIgniter's
+  worker template in the same order. A test fails when the installed template
+  gains a step the worker does not run.
+- Responses are sent where PAM collects them, including downloads:
+  `DownloadResponse::send()` ends every output buffer, PAM's too.
+- PHP's default locale and timezone are restored from `Config\App` before
+  each request (CodeIgniter 4.7.7 leaves them as the previous request set
+  them; fixed in 4.7.8).

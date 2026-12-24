@@ -1,5 +1,97 @@
-# pam-codeigniter
+# PAM CodeIgniter
 
-Run CodeIgniter 4 applications on the [PAM](https://pamphp.com) runtime.
+Serve a [CodeIgniter 4](https://codeigniter.com) application from [PAM](https://pamphp.com) workers, in CodeIgniter's own worker mode. Each worker boots the application once and keeps configuration, routes, services and loaded classes in memory between requests. Between requests it runs the same resets as CodeIgniter's FrankenPHP worker.
 
-The first release is in progress.
+```
+HTTP → PAM (C runtime, multi-worker cluster) → pam-codeigniter worker → CodeIgniter app (booted once per worker)
+```
+
+## Requirements
+
+- PAM 2.2.29 or newer on Linux or macOS. The tests run on 2.2.29 and 2.2.43.
+- CodeIgniter 4.7.7 or newer. Worker mode arrived in 4.7, and every earlier 4.7 release has published security advisories.
+- `app/Config/WorkerMode.php` in the application. `php spark worker:install` creates it, along with FrankenPHP files that PAM does not need. You can also copy it from `vendor/codeigniter4/framework/app/Config/`.
+- PHP 8.2 or newer for Composer. `vendor/bin/pam-codeigniter` also needs the `pcntl` extension. The workers run PAM's own PHP.
+
+## Quick start
+
+In a CodeIgniter 4 project:
+
+```sh
+composer require pushinbr/pam-codeigniter
+vendor/bin/pam-codeigniter start --workers 4 --port 8080
+```
+
+Without PHP on the host, `pam vendor/bin/pam-codeigniter start` runs the command with PAM's PHP.
+
+The command becomes a foreground `pam start` cluster: it hands its process to PAM with `pcntl_exec()`. `Ctrl+C` or a `SIGTERM` to its PID stops every worker, and `SIGHUP` to the PAM master replaces the workers without dropping requests. Without `pcntl`, the command refuses to start, so that PAM never keeps serving after a `SIGTERM`. `pam vendor/bin/pam-codeigniter start` runs it on PAM's PHP, which has `pcntl`.
+
+| Option | Default | |
+|---|---|---|
+| `--workers N` | PAM's default | Worker processes |
+| `--host HOST` | `127.0.0.1` | Listen address |
+| `--port PORT` | `8080` | Listen port, as `php spark serve` |
+| `--public DIR` | `public` | Directory of the front controller (`index.php`) |
+
+Any other option goes to `pam start` unchanged, for example `--max-requests 1000` or `--admin-address 127.0.0.1:3010`. See `pam start --help`.
+
+## Production
+
+```sh
+CI_ENVIRONMENT=production vendor/bin/pam-codeigniter start --workers 4 --port 8080
+```
+
+- Set `CI_ENVIRONMENT=production`, or `CI_ENVIRONMENT = production` in `.env`. In `development`, an exception page shows visitors the message, file paths and the stack trace.
+- Keep `--host 127.0.0.1` (the default) behind a proxy on the same machine. Behind a TLS proxy, list it in `Config\App::$proxyIPs`, as you would under PHP-FPM, so that CodeIgniter sees HTTPS.
+
+## How it works
+
+`vendor/bin/pam-codeigniter start` starts `pam start bin/pam-codeigniter-worker.php`. Each worker:
+
+1. boots the application once with `Boot::bootWorker()`, as CodeIgniter's FrankenPHP entry point does, and sets the web context;
+2. for each request PAM hands over, runs the steps of CodeIgniter's worker template (`system/Commands/Worker/Views/frankenphp-worker.php.tpl`) in the same order. It reconnects the database and cache, resets the application, hands the request's superglobals to CodeIgniter and runs it. Exceptions get CodeIgniter's error page;
+3. sends the response, then closes the session, rolls back unfinished transactions, and resets factories, services, event listeners and (with `CI_DEBUG`) the toolbar.
+
+pam-codeigniter also brings PHP's default locale and timezone back to the values in `Config\App` before each request. CodeIgniter 4.7.7 leaves them as the previous request set them; 4.7.8 fixes that.
+
+A test reads the installed worker template and fails when a CodeIgniter release adds a step that pam-codeigniter does not run.
+
+A worker serves one request at a time, because CodeIgniter keeps the current request in shared services. Use `--workers` for concurrency. A route can wait on a PAM async API such as `Pam\Async\delay()` or `Pam\Http\Client`.
+
+## Performance
+
+On one laptop CPU, with 4 workers and the same app and `vendor/`, pam-codeigniter served about twice the requests per second of nginx + PHP-FPM (1.8× to 2.2× across three routes), with lower p50 and p99 latency, and used more memory (about 44 MiB against 28 MiB). CodeIgniter's worker mode keeps the app booted but still builds most per-request objects again, so the gain is smaller than with lighter frameworks. Method, raw results and the script are in [`benchmarks/`](benchmarks). FrankenPHP is not in the run yet.
+
+## Writing code that runs in a worker
+
+The rules are the same as for CodeIgniter's worker mode under FrankenPHP. See [Worker Mode](https://codeigniter.com/user_guide/installation/worker_mode.html) in the user guide.
+
+- State kept in static properties or globals outlives the request. Services listed in `Config\WorkerMode::$persistentServices` are shared by every request a worker serves.
+- **Cleanup runs before PAM writes the response, not after.** PAM sends the response once the worker's handler returns. Under FrankenPHP, cleanup runs after the response has been sent.
+- **`exit()` and `die()` end the worker.** PAM answers that request with `500 Internal Server Error` and starts a new worker. Return a response instead.
+
+## Evaluated packages
+
+| Package | Version | Licence | Decision |
+|---|---|---|---|
+| [`codeigniter4/framework`](https://packagist.org/packages/codeigniter4/framework) | 4.7.7 (Dec 2026) | MIT | Required. Maintained by the CodeIgniter Foundation. Its worker mode (`Boot::bootWorker()`, `resetForWorkerMode()`) does the per-request resets, and pam-codeigniter only drives it |
+| [`monken/codeigniter4-burner`](https://packagist.org/packages/monken/codeigniter4-burner) | 1.0.0-beta.3 (Oct 2023) | MIT | Not used. Unmaintained, predates CodeIgniter's own worker mode, and has no PAM driver |
+| [`sdpmlab/codeigniter4-roadrunner`](https://packagist.org/packages/sdpmlab/codeigniter4-roadrunner) | 1.3.1 (Jun 2022) | MIT | Not used. Unmaintained, RoadRunner only |
+
+No Packagist or GitHub package runs CodeIgniter 4 on PAM.
+
+## Development
+
+```sh
+composer install
+tests/tools/fetch-pam-runtime.sh   # PAM's runtime classes, for PHPStan
+composer verify                    # PHPStan and PHPUnit
+```
+
+The integration tests copy CodeIgniter's app starter to a temporary directory, add the routes, controller and filters of `tests/Fixtures/app`, and serve it with `vendor/bin/pam-codeigniter start` over HTTP. They need `pam` on the `PATH` or `PAM_BINARY`; without PAM, they are skipped.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).

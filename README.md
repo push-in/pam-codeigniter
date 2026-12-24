@@ -35,6 +35,8 @@ The command becomes a foreground `pam start` cluster: it hands its process to PA
 
 Any other option goes to `pam start` unchanged, for example `--max-requests 1000` or `--admin-address 127.0.0.1:3010`. See `pam start --help`.
 
+PAM runs PHP only: it does not serve the files in `public/` (`favicon.ico`, `robots.txt`, CSS, JavaScript, images). They answer with CodeIgniter's 404. Put a web server in front that serves them and passes every other request to PAM, as in [Production](#production).
+
 ## Production
 
 ```sh
@@ -43,6 +45,32 @@ CI_ENVIRONMENT=production vendor/bin/pam-codeigniter start --workers 4 --port 80
 
 - Set `CI_ENVIRONMENT=production`, or `CI_ENVIRONMENT = production` in `.env`. In `development`, an exception page shows visitors the message, file paths and the stack trace.
 - Keep `--host 127.0.0.1` (the default) behind a proxy on the same machine. Behind a TLS proxy, list it in `Config\App::$proxyIPs`, as you would under PHP-FPM, so that CodeIgniter sees HTTPS.
+- Serve `public/` from the web server in front of PAM. With nginx:
+
+  ```nginx
+  server {
+      listen 80;
+      root /var/www/app/public;
+
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header X-Forwarded-Proto $scheme;
+
+      location / {
+          try_files $uri @pam;
+      }
+
+      location ~ \.php(/|$) {
+          proxy_pass http://127.0.0.1:8080;
+      }
+
+      location @pam {
+          proxy_pass http://127.0.0.1:8080;
+      }
+  }
+  ```
+
+  Existing files are served by nginx; everything else, and any `.php` path (such as `/index.php/...` URLs), goes to PAM, so nginx never sends PHP source.
 
 ## How it works
 
@@ -68,6 +96,7 @@ The rules are the same as for CodeIgniter's worker mode under FrankenPHP. See [W
 
 - State kept in static properties or globals outlives the request. Services listed in `Config\WorkerMode::$persistentServices` are shared by every request a worker serves.
 - **Cleanup runs before PAM writes the response, not after.** PAM sends the response once the worker's handler returns. Under FrankenPHP, cleanup runs after the response has been sent.
+- A body echoed without a `Content-Type`, as CodeIgniter's error and 404 pages are, gets PHP's `default_mimetype` and `default_charset` (`text/html; charset=UTF-8`), as under PHP-FPM.
 - **`exit()` and `die()` end the worker.** PAM answers that request with `500 Internal Server Error` and starts a new worker. Return a response instead.
 
 ## Evaluated packages

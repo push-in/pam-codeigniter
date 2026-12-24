@@ -141,6 +141,8 @@ final class Worker
                 Services::exceptions()->exceptionHandler($throwable);
             }
 
+            self::defaultContentType($level);
+
             if ($config->forceGarbageCollection) {
                 \gc_collect_cycles();
             }
@@ -173,6 +175,41 @@ final class Worker
         }
 
         $response->send();
+    }
+
+    /**
+     * CodeIgniter echoes its error and 404 pages without a Content-Type and
+     * relies on PHP's default_mimetype and default_charset, which every PHP
+     * SAPI applies (text/html; charset=UTF-8). PAM labels a body without a
+     * type text/plain, and a browser would show the page's source.
+     */
+    private static function defaultContentType(int $level): void
+    {
+        if (\headers_sent()) {
+            return;
+        }
+
+        foreach (\headers_list() as $header) {
+            if (\stripos($header, 'content-type:') === 0) {
+                return;
+            }
+        }
+
+        // the body is what the buffers from PAM's own one up hold
+        $length = 0;
+        foreach (\array_slice(\ob_get_status(true), $level - 1) as $buffer) {
+            if (\is_array($buffer) && \is_int($buffer['buffer_used'] ?? null)) {
+                $length += $buffer['buffer_used'];
+            }
+        }
+
+        $type = (string) \ini_get('default_mimetype');
+        if ($length === 0 || $type === '') {
+            return;
+        }
+
+        $charset = (string) \ini_get('default_charset');
+        \header('Content-Type: '.$type.($charset !== '' && \stripos($type, 'text/') === 0 ? '; charset='.$charset : ''));
     }
 
     private static function reopenBuffers(int $level): void

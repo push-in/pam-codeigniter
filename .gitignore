@@ -1,0 +1,6 @@
+/.pam-runtime/
+/.phpstan-cache/
+/.phpunit.cache/
+/.phpunit.result.cache
+/composer.lock
+/vendor/

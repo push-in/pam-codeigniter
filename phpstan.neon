@@ -1,0 +1,23 @@
+parameters:
+    level: max
+    tmpDir: .phpstan-cache
+    treatPhpDocTypesAsCertain: false
+    paths:
+        - src
+        - bin/pam-codeigniter
+        - bin/pam-codeigniter-worker.php
+        - tests
+    excludePaths:
+        # a CodeIgniter application, written the way apps are, with service() and helpers
+        - tests/Fixtures/app
+    bootstrapFiles:
+        # CodeIgniter's helpers (config(), service()) and constants (CI_DEBUG)
+        - tests/phpstan-bootstrap.php
+    dynamicConstantNames:
+        - CI_DEBUG
+    scanFiles:
+        # the application's Config\Paths and Config\WorkerMode, as CodeIgniter's starter ships them
+        - vendor/codeigniter4/framework/app/Config/Paths.php
+        - vendor/codeigniter4/framework/app/Config/WorkerMode.php
+        # tests/tools/fetch-pam-runtime.sh
+        - .pam-runtime/bootstrap.php

@@ -105,6 +105,27 @@ final class ApplicationTest extends TestCase
         self::assertStringNotContainsString('Whoops!', $response['body']);
     }
 
+    public function testABootFailureInProductionIsReportedOnStderr(): void
+    {
+        // in production, CodeIgniter's exception handler, in place once
+        // Boot::bootWorker() has run, prints nothing and exits with 0
+        $pam = AppServer::pam();
+        if ($pam === null) {
+            self::markTestSkipped('PAM is not installed (set PAM_BINARY or put pam on the PATH).');
+        }
+
+        $result = AppServer::failToBoot($pam, 'app/Config/WorkerMode.php');
+
+        self::assertStringContainsString(
+            'pam-codeigniter: the application failed to boot: LogicException: Config\\WorkerMode is missing: copy app/Config/WorkerMode.php',
+            $result['log'],
+        );
+        self::assertMatchesRegularExpression('/exited before readiness with exit status: 70\b/', $result['log']);
+        // the message, not the trace, which can hold secrets
+        self::assertStringNotContainsString('#0 ', $result['log']);
+        self::assertNotSame(0, $result['exitCode'], $result['log']);
+    }
+
     public function testHtmlErrorPagesAreServedAsHtml(): void
     {
         // CodeIgniter echoes its HTML error pages without a Content-Type and

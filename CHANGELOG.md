@@ -2,6 +2,17 @@
 
 All notable changes to PAM CodeIgniter will be documented here.
 
+## Unreleased
+
+### Fixed
+
+- A worker whose application fails to boot now says why on stderr
+  (`pam-codeigniter: the application failed to boot: <class>: <message>
+  (<file>:<line>)`) and exits with status 70. In `production`, CodeIgniter's
+  exception handler printed nothing and exited with 0, so `pam start` only
+  reported a worker that exited before readiness, for example when
+  `app/Config/WorkerMode.php` was missing.
+
 ## 0.1.0 - 2026-12-24
 
 ### Added

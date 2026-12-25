@@ -41,7 +41,23 @@ if (!class_exists(\Pam\CodeIgniter\Worker::class)) {
     require_once $autoload;
 }
 
-\Pam\CodeIgniter\Worker::boot($public);
+// A boot failure goes to stderr and exits with EX_SOFTWARE: once
+// Boot::bootWorker() has run, CodeIgniter's own exception handler is in place,
+// and in production it prints nothing, so `pam start` would only report a
+// worker that exited before readiness. No trace, which can hold secrets.
+try {
+    \Pam\CodeIgniter\Worker::boot($public);
+} catch (\Throwable $throwable) {
+    fwrite(STDERR, sprintf(
+        "pam-codeigniter: the application failed to boot: %s: %s (%s:%d)\n",
+        $throwable::class,
+        $throwable->getMessage(),
+        $throwable->getFile(),
+        $throwable->getLine(),
+    ));
+
+    exit(70);
+}
 
 \Pam\Http\Server::createNative(static function (\Pam\Http\Response $response): \Pam\Http\Response {
     \Pam\CodeIgniter\Worker::handle();

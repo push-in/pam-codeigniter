@@ -51,11 +51,55 @@ final class AppServer
      */
     public static function start(string $pam, int $workers = 1, string $ciEnvironment = 'production'): self
     {
-        $root = \dirname(__DIR__, 2);
-        $directory = self::createApplication($root, $ciEnvironment);
+        $directory = self::createApplication(\dirname(__DIR__, 2), $ciEnvironment);
         $port = self::freePort();
 
-        $command = [$pam, $root.'/bin/pam-codeigniter', 'start', '--port', (string) $port, '--workers', (string) $workers];
+        $server = new self($directory, $port, self::launch($pam, $directory, $port, $workers));
+        $server->waitUntilListening();
+
+        return $server;
+    }
+
+    /**
+     * Runs `vendor/bin/pam-codeigniter start` on an application without the
+     * file $missing (relative to the application's root), which keeps it
+     * from booting, and waits for PAM to give up.
+     *
+     * @return array{exitCode: int, log: string}
+     */
+    public static function failToBoot(string $pam, string $missing, string $ciEnvironment = 'production'): array
+    {
+        $directory = self::createApplication(\dirname(__DIR__, 2), $ciEnvironment);
+        try {
+            if (!\unlink($directory.'/'.$missing)) {
+                throw new \RuntimeException("Cannot remove {$missing} from the application.");
+            }
+
+            $process = self::launch($pam, $directory, self::freePort(), 1);
+            $deadline = \microtime(true) + 30;
+            while (($status = \proc_get_status($process))['running'] && \microtime(true) < $deadline) {
+                \usleep(100_000);
+            }
+            if ($status['running']) {
+                \proc_terminate($process, 9);
+                \proc_close($process);
+
+                throw new \RuntimeException("PAM still runs 30 s after a boot failure:\n".\file_get_contents($directory.'/pam.log'));
+            }
+            \proc_close($process);
+
+            return ['exitCode' => $status['exitcode'], 'log' => (string) \file_get_contents($directory.'/pam.log')];
+        } finally {
+            self::remove($directory);
+        }
+    }
+
+    /**
+     * @return resource
+     */
+    private static function launch(string $pam, string $directory, int $port, int $workers): mixed
+    {
+        $command = [$pam, \dirname(__DIR__, 2).'/bin/pam-codeigniter', 'start', '--port', (string) $port, '--workers', (string) $workers];
         $environment = \getenv();
         $environment['PAM_BINARY'] = $pam;
         $process = \proc_open(
@@ -69,10 +113,7 @@ final class AppServer
             throw new \RuntimeException('Cannot run '.\implode(' ', $command));
         }
 
-        $server = new self($directory, $port, $process);
-        $server->waitUntilListening();
-
-        return $server;
+        return $process;
     }
 
     /**

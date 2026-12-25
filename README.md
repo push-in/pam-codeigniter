@@ -76,7 +76,7 @@ CI_ENVIRONMENT=production vendor/bin/pam-codeigniter start --workers 4 --port 80
 
 `vendor/bin/pam-codeigniter start` starts `pam start bin/pam-codeigniter-worker.php`. Each worker:
 
-1. boots the application once with `Boot::bootWorker()`, as CodeIgniter's FrankenPHP entry point does, and sets the web context;
+1. boots the application once with `Boot::bootWorker()`, as CodeIgniter's FrankenPHP entry point does, and sets the web context. If the boot throws, the worker writes the exception's class, message, file and line (no trace) to stderr and exits with status 70, in every environment;
 2. for each request PAM hands over, runs the steps of CodeIgniter's worker template (`system/Commands/Worker/Views/frankenphp-worker.php.tpl`) in the same order. It reconnects the database and cache, resets the application, hands the request's superglobals to CodeIgniter and runs it. Exceptions get CodeIgniter's error page;
 3. sends the response, then closes the session, rolls back unfinished transactions, and resets factories, services, event listeners and (with `CI_DEBUG`) the toolbar.
 

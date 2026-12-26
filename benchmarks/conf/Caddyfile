@@ -1,5 +1,9 @@
-# CodeIgniter's own Caddyfile (`php spark worker:install`) without file
-# watching and compression, which the other runtimes do not do either.
+# FrankenPHP's worker mode with the worker script of `php spark worker:install`,
+# set up as FrankenPHP's performance guide (docs/performance.md) advises for an
+# app served by one worker: the worker inside php_server with `match *`, which
+# sends every request straight to the worker without a file-system lookup, and
+# no file server. CodeIgniter's generated Caddyfile (try_files, file watching,
+# compression) does more work per request than the other runtimes do here.
 {
 	admin off
 	auto_https off
@@ -19,16 +23,17 @@
 			log_errors 1
 			expose_php 0
 		}
-		worker {
-			file @APP@/public/frankenphp-worker.php
-			num @WORKERS@
-		}
 	}
 }
 
 http://127.0.0.1:@PORT@ {
 	root * @APP@/public
 	php_server {
-		try_files {path} frankenphp-worker.php
+		file_server off
+		worker {
+			file @APP@/public/frankenphp-worker.php
+			num @WORKERS@
+			match *
+		}
 	}
 }

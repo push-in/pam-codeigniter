@@ -4,6 +4,17 @@ All notable changes to PAM CodeIgniter will be documented here.
 
 ## Unreleased
 
+### Changed
+
+- Benchmark: FrankenPHP now runs CodeIgniter's worker inside `php_server`
+  with `match *` and the file server off (`benchmarks/conf/Caddyfile`), the
+  setup FrankenPHP's performance docs show for an app served by one worker
+  script, instead of the Caddyfile `php spark worker:install` generates,
+  which looks every path up on disk. README and `benchmarks/README.md` carry
+  the new run (20261226T161211Z): pam-codeigniter and FrankenPHP stay close
+  (medians of the per-round ratios 1.03× to 1.10×), FrankenPHP keeps the
+  lower p99.
+
 ### Fixed
 
 - A worker whose application fails to boot now says why on stderr

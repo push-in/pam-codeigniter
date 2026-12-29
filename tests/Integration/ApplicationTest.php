@@ -47,7 +47,8 @@ final class ApplicationTest extends TestCase
         $first = $this->json($this->server()->request('GET', '/state'));
         $second = $this->json($this->server()->request('GET', '/state'));
 
-        self::assertSame('embed', $first['sapi']);
+        // `pam` in pam start workers after PAM 2.2.44, `embed` before
+        self::assertContains($first['sapi'], ['embed', 'pam']);
         self::assertSame($first['pid'], $second['pid']);
         self::assertSame(1, \is_int($first['visits']) && \is_int($second['visits']) ? $second['visits'] - $first['visits'] : null);
     }

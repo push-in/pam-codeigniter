@@ -20,6 +20,22 @@ $environment = static function (string $name): ?string {
     return is_string($value) && $value !== '' ? $value : null;
 };
 
+// PAM_REQUEST_TIMEOUT_MS, as in pam-octane: how long a request may run
+// before PAM answers 504 and replaces the worker; 0 disables the timeout.
+// Unset, PAM's default applies.
+$requestTimeoutMs = null;
+$timeout = $environment('PAM_REQUEST_TIMEOUT_MS');
+if ($timeout !== null) {
+    // listen() takes a positive number: 0 becomes a year, as in pam-octane
+    $unlimited = 365 * 24 * 3600 * 1000;
+    if (!ctype_digit($timeout) || strlen($timeout) > 11 || (int) $timeout > $unlimited) {
+        fwrite(STDERR, "pam-codeigniter: PAM_REQUEST_TIMEOUT_MS must be a number of milliseconds from 0 to {$unlimited} (0 disables the timeout), not '".addcslashes($timeout, "\0..\37\177\\")."'.\n");
+
+        exit(78);
+    }
+    $requestTimeoutMs = (int) $timeout === 0 ? $unlimited : (int) $timeout;
+}
+
 $public = $environment('PAM_CODEIGNITER_PUBLIC') ?? getcwd().'/public';
 if (!is_file($public.'/index.php')) {
     fwrite(STDERR, "pam-codeigniter: cannot find {$public}/index.php; run it from a CodeIgniter 4 project or pass --public.\n");
@@ -74,5 +90,5 @@ try {
         // development shows CodeIgniter's detailed exception page, as under
         // PHP-FPM, and production keeps its generic one.
         'exposeErrors' => filter_var(ini_get('display_errors'), FILTER_VALIDATE_BOOLEAN),
-    ],
+    ] + ($requestTimeoutMs === null ? [] : ['requestTimeoutMs' => $requestTimeoutMs]),
 );

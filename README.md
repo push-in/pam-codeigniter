@@ -35,6 +35,13 @@ The command becomes a foreground `pam start` cluster: it hands its process to PA
 
 Any other option goes to `pam start` unchanged, for example `--max-requests 1000` or `--admin-address 127.0.0.1:3010`. See `pam start --help`.
 
+`PAM_REQUEST_TIMEOUT_MS` sets how long a request may run, in milliseconds (PAM's default is 30000). A request past it is answered `504 Gateway Timeout`, even while its code blocks, and PAM replaces the worker; until the replacement is up, the retired worker answers `503` with `Retry-After`. `0` disables the timeout, and any other value than a whole number of milliseconds stops the command with a message. pam-octane reads the same variable.
+
+```sh
+# reports that can take up to two minutes
+PAM_REQUEST_TIMEOUT_MS=120000 vendor/bin/pam-codeigniter start --workers 4
+```
+
 PAM runs PHP only: it does not serve the files in `public/` (`favicon.ico`, `robots.txt`, CSS, JavaScript, images). They answer with CodeIgniter's 404. Put a web server in front that serves them and passes every other request to PAM, as in [Production](#production).
 
 ## Production

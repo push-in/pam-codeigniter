@@ -22,6 +22,7 @@ $routes->get('me', 'Fixture::me');
 $routes->post('upload', 'Fixture::upload');
 $routes->get('download', 'Fixture::download');
 $routes->get('wait', 'Fixture::wait');
+$routes->get('sleep', 'Fixture::sleep');
 $routes->get('locale', 'Fixture::locale');
 $routes->get('buffers/ended', 'Fixture::endBuffers');
 $routes->get('defaults', 'Fixture::defaults');

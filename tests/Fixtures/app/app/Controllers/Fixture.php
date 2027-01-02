@@ -121,6 +121,17 @@ class Fixture extends BaseController
     }
 
     /**
+     * Keeps the worker's thread for ?ms= milliseconds, as a long report or
+     * export does: PAM cannot serve anything else on it meanwhile.
+     */
+    public function sleep(): ResponseInterface
+    {
+        \usleep(\max(0, (int) $this->request->getGet('ms')) * 1000);
+
+        return $this->response->setJSON(['slept' => true]);
+    }
+
+    /**
      * Ends every output buffer, as code that streams a file by hand does.
      */
     public function endBuffers(): string

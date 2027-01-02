@@ -48,34 +48,37 @@ final class AppServer
      * @param int $workers PAM workers; with 1, every request reaches the
      *                     same worker, which is what the leak checks need
      * @param string $ciEnvironment the app's CI_ENVIRONMENT
+     * @param array<string, string> $environment more environment variables for the command
      */
-    public static function start(string $pam, int $workers = 1, string $ciEnvironment = 'production'): self
+    public static function start(string $pam, int $workers = 1, string $ciEnvironment = 'production', array $environment = []): self
     {
         $directory = self::createApplication(\dirname(__DIR__, 2), $ciEnvironment);
         $port = self::freePort();
 
-        $server = new self($directory, $port, self::launch($pam, $directory, $port, $workers));
+        $server = new self($directory, $port, self::launch($pam, $directory, $port, $workers, $environment));
         $server->waitUntilListening();
 
         return $server;
     }
 
     /**
-     * Runs `vendor/bin/pam-codeigniter start` on an application without the
-     * file $missing (relative to the application's root), which keeps it
-     * from booting, and waits for PAM to give up.
+     * Runs `vendor/bin/pam-codeigniter start` on an application that cannot
+     * boot, and waits for PAM to give up: without the file $missing (relative
+     * to the application's root), or with a bad setting in $environment.
+     *
+     * @param array<string, string> $environment more environment variables for the command
      *
      * @return array{exitCode: int, log: string}
      */
-    public static function failToBoot(string $pam, string $missing, string $ciEnvironment = 'production'): array
+    public static function failToBoot(string $pam, ?string $missing, string $ciEnvironment = 'production', array $environment = []): array
     {
         $directory = self::createApplication(\dirname(__DIR__, 2), $ciEnvironment);
         try {
-            if (!\unlink($directory.'/'.$missing)) {
+            if ($missing !== null && !\unlink($directory.'/'.$missing)) {
                 throw new \RuntimeException("Cannot remove {$missing} from the application.");
             }
 
-            $process = self::launch($pam, $directory, self::freePort(), 1);
+            $process = self::launch($pam, $directory, self::freePort(), 1, $environment);
             $deadline = \microtime(true) + 30;
             while (($status = \proc_get_status($process))['running'] && \microtime(true) < $deadline) {
                 \usleep(100_000);
@@ -95,12 +98,16 @@ final class AppServer
     }
 
     /**
+     * @param array<string, string> $extra more environment variables
+     *
      * @return resource
      */
-    private static function launch(string $pam, string $directory, int $port, int $workers): mixed
+    private static function launch(string $pam, string $directory, int $port, int $workers, array $extra = []): mixed
     {
         $command = [$pam, \dirname(__DIR__, 2).'/bin/pam-codeigniter', 'start', '--port', (string) $port, '--workers', (string) $workers];
-        $environment = \getenv();
+        // a PAM_REQUEST_TIMEOUT_MS of the shell running the tests does not reach the app
+        $environment = \array_diff_key(\getenv(), ['PAM_REQUEST_TIMEOUT_MS' => true]);
+        $environment = $extra + $environment;
         $environment['PAM_BINARY'] = $pam;
         $process = \proc_open(
             $command,

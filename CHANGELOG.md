@@ -2,6 +2,16 @@
 
 All notable changes to PAM CodeIgniter will be documented here.
 
+## Unreleased
+
+### Added
+
+- `PAM_REQUEST_TIMEOUT_MS` sets the request timeout of the workers, in
+  milliseconds, as in pam-octane: a request past it is answered 504 and its
+  worker is replaced. `0` disables the timeout; an invalid value stops the
+  worker before it boots, with a message on stderr. Unset, PAM's default
+  (30 s) applies, as before.
+
 ## 0.1.1 - 2026-12-30
 
 ### Changed
